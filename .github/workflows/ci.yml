@@ -1,7 +1,7 @@
-name: P01 checks
+name: Django / React tests
 on:
   push:
-    branches: [main, feature/p01-foundation-login]
+    branches: [main, 'feature/**']
   pull_request:
     branches: [main]
 jobs:
