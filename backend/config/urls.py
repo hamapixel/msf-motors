@@ -11,4 +11,5 @@ urlpatterns = [
     path("api/auth/me/", views.me, name="me"),
     path("api/dashboard/", views.dashboard, name="dashboard"),
     path("api/products/", include("catalog.urls")),
+    path("api/procurements/", include("procurement.urls")),
 ]
