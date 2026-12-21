@@ -1,0 +1,11 @@
+.env
+*.pyc
+__pycache__/
+.pytest_cache/
+.venv/
+db.sqlite3
+node_modules/
+dist/
+coverage/
+.DS_Store
+*.log

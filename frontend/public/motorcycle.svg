@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 175" fill="none" role="img" aria-labelledby="t">
+<title id="t">Silhouette de moto sportive MSF MOTORS</title>
+<defs><linearGradient id="orange" x1="100" y1="70" x2="280" y2="95" gradientUnits="userSpaceOnUse"><stop stop-color="#FB923C"/><stop offset="1" stop-color="#EA580C"/></linearGradient></defs>
+<path d="M37 150H364" stroke="#546071" stroke-width="3" stroke-linecap="round" stroke-dasharray="46 14" opacity=".38"/>
+<g stroke="#D1D5DB" stroke-width="8"><circle cx="100" cy="123" r="36"/><circle cx="309" cy="123" r="36"/></g>
+<g stroke="#101827" stroke-width="10"><circle cx="100" cy="123" r="28"/><circle cx="309" cy="123" r="28"/></g>
+<g stroke="#FB923C" stroke-width="6" stroke-linecap="round"><path d="M100 123l58-47 44 47h-102M202 123l45-51 62 51"/></g>
+<path d="M142 67c11-17 40-25 64-23l31 18-7 18-46 5-39-4-15-8z" fill="url(#orange)"/>
+<path d="M184 45l22-18 36 4 17 22-29 8-27-11z" fill="#E2E8F0"/>
+<path d="M246 56l28-12 29 4 15 28-24 8-22-16z" fill="#FB923C"/>
+<path d="M284 62h35l17 20-31 10" stroke="#D1D5DB" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M130 63H86m44 0 17-13M244 31l19-18 23 3" stroke="#101827" stroke-width="8" stroke-linecap="round"/>
+<path d="M148 85h60l-15 17-57-5z" fill="#111827"/>
+<path d="M134 101l-16 21M208 87l18 35" stroke="#64748B" stroke-width="8" stroke-linecap="round"/>
+<path d="M319 74h21" stroke="#FCD34D" stroke-width="7" stroke-linecap="round"/>
+</svg>
