@@ -1,10 +1,14 @@
+import csv
+import io
 import json
 import re
 import secrets
+import unicodedata
+from itertools import islice
 from datetime import date
 
 from django.db import IntegrityError, transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import JsonResponse
 from django.core.paginator import EmptyPage, Paginator
 from django.views.decorators.http import require_http_methods
@@ -359,3 +363,108 @@ def receive_order(request, order_id):
         },
         "order": order_json(order, include_lines=True),
     }, status=201)
+
+
+def _normalized_header(value):
+    if not isinstance(value, str):
+        return ""
+    plain = unicodedata.normalize("NFKD", value.strip().lower())
+    plain = "".join(ch for ch in plain if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", "_", plain).strip("_")
+
+
+def _imported_rows(upload):
+    filename = upload.name.lower()
+    if upload.size > 2_000_000:
+        raise DomainError("Fichier trop volumineux (maximum 2 Mo).")
+    if filename.endswith(".csv"):
+        try:
+            text = upload.read().decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise DomainError("Le CSV doit être encodé en UTF-8.") from exc
+        first_line = text.splitlines()[0] if text.splitlines() else ""
+        delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
+        reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+        return list(islice(reader, 202))
+    if filename.endswith(".xlsx"):
+        from openpyxl import load_workbook
+        try:
+            workbook = load_workbook(upload, read_only=True, data_only=True)
+            sheet = workbook.active
+            rows = [list(row) for row in islice(sheet.iter_rows(values_only=True), 202)]
+            workbook.close()
+            return rows
+        except Exception as exc:
+            raise DomainError("Fichier Excel invalide ou impossible à lire.") from exc
+    raise DomainError("Importez un fichier .xlsx ou .csv uniquement.")
+
+
+@require_http_methods(["POST"])
+def import_preview(request):
+    shop, problem = authorized(request, request.POST.get("shop_id"))
+    if problem:
+        return problem
+    upload = request.FILES.get("file")
+    if upload is None:
+        return bad("Choisissez un fichier Excel ou CSV.")
+    try:
+        rows = _imported_rows(upload)
+        if not rows or len(rows) < 2:
+            raise DomainError("Le fichier doit contenir une entête et au moins une ligne.")
+        if len(rows) > 201:
+            raise DomainError("Maximum 200 lignes par import. Divisez le fichier.")
+        headers = [_normalized_header(str(value)) for value in rows[0]]
+        aliases = {
+            "product": {"produit", "article", "nom", "product", "reference", "sku", "code", "designation"},
+            "quantity": {"quantite", "qty", "quantity", "qte", "nombre"},
+            "unit_cost": {"prix_achat", "prix_unitaire", "prix", "pu", "unit_cost", "cout"},
+        }
+        indexes = {}
+        for key, options in aliases.items():
+            found = [i for i, value in enumerate(headers) if value in options]
+            if found:
+                indexes[key] = found[0]
+        if not {"product", "quantity"}.issubset(indexes):
+            raise DomainError("En-têtes attendues : Produit et Quantité (optionnel : Prix achat).")
+        preview, errors, used = [], [], set()
+        for index, row in enumerate(rows[1:], start=2):
+            if all(value is None or str(value).strip() == "" for value in row):
+                continue
+            def cell(name):
+                column = indexes.get(name)
+                return row[column] if column is not None and column < len(row) else None
+            label = str(cell("product") or "").strip()
+            if not label:
+                errors.append({"row": index, "detail": "Nom ou référence du produit manquant."})
+                continue
+            matches = Product.objects.filter(shop=shop, is_active=True).filter(
+                Q(sku__iexact=label) | Q(name__iexact=label)
+            ).order_by("pk")[:2]
+            if len(matches) != 1:
+                errors.append({"row": index, "detail": "Produit introuvable ou ambigu : " + label[:80]})
+                continue
+            product = matches[0]
+            try:
+                raw_qty = cell("quantity")
+                raw_cost = cell("unit_cost")
+                quantity = positive_int(int(str(raw_qty).strip()), "Quantité")
+                cost = product.purchase_price if raw_cost is None or str(raw_cost).strip() == "" else positive_int(
+                    int(str(raw_cost).strip().replace(" ", "").replace("\u00a0", "")), "Prix d'achat",
+                    maximum=MAX_PRICE, zero=True
+                )
+            except (ValueError, DomainError):
+                errors.append({"row": index, "detail": "Quantité ou prix invalide pour " + label[:80]})
+                continue
+            if product.pk in used:
+                errors.append({"row": index, "detail": "Produit répété : regroupez les quantités de " + label[:80]})
+                continue
+            used.add(product.pk)
+            preview.append({
+                "row": index, "product_id": product.pk, "name": product.name,
+                "category": product.category, "stock": product.stock,
+                "purchase_price": product.purchase_price, "track_chassis": product.track_chassis,
+                "unit": product.unit, "quantity": quantity, "unit_cost": cost,
+            })
+        return JsonResponse({"results": preview, "errors": errors, "total_rows": len(rows) - 1})
+    except DomainError as exc:
+        return bad(exc.message, exc.status)
