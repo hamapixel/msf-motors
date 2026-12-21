@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   Package, Cog, ShieldCheck, Plus, Search, AlertTriangle, Boxes, PackageX,
-  Pencil, X, ChevronLeft, ChevronRight, Filter, ClipboardList, Check,
+  Pencil, X, ChevronLeft, ChevronRight, Filter, Check,
   ArrowUpRight, Clock3, Store
 } from 'lucide-react'
 import { formatFCFA, categoryName, type Category } from './productUtils'
