@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   Truck, PackagePlus, ClipboardCheck, Plus, Search, CheckCircle2, X, Boxes,
-  ChevronLeft, ChevronRight, FileText, Store, Wallet, AlertCircle, Clock,
-  ReceiptText, Minus, RefreshCw, Printer
+  ChevronLeft, ChevronRight, FileText, Store, Wallet, AlertCircle,
+  ReceiptText, RefreshCw, Printer
 } from 'lucide-react'
 import { formatFCFA } from './productUtils'
 import './procurement.css'
