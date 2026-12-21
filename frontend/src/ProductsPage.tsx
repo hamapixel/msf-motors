@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  Package, Cog, ShieldCheck, Plus, Search, AlertTriangle, Boxes, PackageX,
+  Package, Plus, Search, AlertTriangle, Boxes, PackageX,
   Pencil, X, ChevronLeft, ChevronRight, Filter, Check,
-  ArrowUpRight, Clock3, Store
+  ArrowUpRight, Clock3, Store, Tag, Hash, Wallet, Minus, Barcode
 } from 'lucide-react'
 import { formatFCFA, categoryName, type Category } from './productUtils'
 import './products.css'
@@ -119,8 +119,8 @@ function CategoryArt({ category }: { category: Category }) {
     {category === 'MOTO'
       ? <img src="/motorcycle.svg" alt="" />
       : category === 'PIECE'
-        ? <Cog size={25} strokeWidth={1.8} />
-        : <ShieldCheck size={25} strokeWidth={1.8} />}
+        ? <img src="/part.svg" alt="" />
+        : <img src="/helmet.svg" alt="" />}
   </span>
 }
 function StockBadge({ product }: { product: Product }) {
@@ -149,6 +149,23 @@ export default function ProductsPage({ shopId }: { shopId: number }) {
   const [formError, setFormError] = useState('')
   const [details, setDetails] = useState<Detail | null>(null)
   const [detailsLoading, setDetailsLoading] = useState(false)
+
+  useEffect(() => {
+    if (!formOpen && !details) return
+    const originalOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !saving) {
+        setFormOpen(false)
+        setDetails(null)
+      }
+    }
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.body.style.overflow = originalOverflow
+      document.removeEventListener('keydown', escape)
+    }
+  }, [formOpen, details, saving])
 
   useEffect(() => {
     const abort = new AbortController()
@@ -351,76 +368,127 @@ export default function ProductsPage({ shopId }: { shopId: number }) {
     </section>
     <p className="catalog-footnote"><Store size={15}/> Stock physique de la boutique GM. Les futures réceptions de Sogoniko et des fournisseurs seront enregistrées en P03.</p>
 
-    {formOpen && <div className="catalog-overlay">
-      <section className="catalog-dialog" role="dialog" aria-modal="true" aria-labelledby="catalog-dialog-title">
-        <div className="catalog-dialog-header"><div><p className="eyebrow">GESTION DU CATALOGUE</p><h2 id="catalog-dialog-title">{editing ? 'Modifier le produit' : 'Nouveau produit'}</h2></div><button type="button" className="catalog-close" aria-label="Fermer" onClick={() => setFormOpen(false)}><X size={21}/></button></div>
-        <form onSubmit={submit} className="catalog-form">
-          {!editing && <div className="catalog-type-grid">
-            {(['MOTO', 'PIECE', 'ACCESSOIRE'] as Category[]).map(cat => <button type="button" key={cat} className={form.category === cat ? 'catalog-type selected' : 'catalog-type'} onClick={() => setForm(newForm(cat))}>
-              <CategoryArt category={cat}/><strong>{categoryName(cat)}</strong>
-            </button>)}
-          </div>}
-          <div className="catalog-form-intro">
-            <CategoryArt category={form.category}/>
-            <div><strong>{categoryName(form.category)}</strong><p>Renseignez les informations essentielles.</p></div>
-          </div>
-
-          {form.category === 'MOTO' ? <>
-            <label className="catalog-label">Marque *</label>
-            <div className="catalog-choice-row">
-              {brands.map(brand => <button type="button" key={brand} className={form.brand === brand ? 'catalog-chip selected' : 'catalog-chip'} onClick={() => {field('brand', brand);field('model_name', '')}}>{brand}</button>)}
-              <button type="button" className={!brands.includes(form.brand) && form.brand ? 'catalog-chip selected' : 'catalog-chip'} onClick={() => {field('brand', '');field('model_name', '')}}>+ Autre</button>
-            </div>
-            <input className="catalog-input" aria-label="Nom de la marque" placeholder="Marque (ex. Jakarta)" required value={form.brand} maxLength={90} onChange={e => field('brand', e.target.value)}/>
-            <label className="catalog-label">Modèle *</label>
-            {models[form.brand]?.length > 0 && <div className="catalog-choice-row">
-              {models[form.brand].map(model => <button type="button" className={form.model_name === model ? 'catalog-chip selected' : 'catalog-chip'} key={model} onClick={() => field('model_name', model)}>{model}</button>)}
+    {formOpen && <div className="catalog-overlay" onClick={event => {
+      if (event.currentTarget === event.target && !saving) setFormOpen(false)
+    }}>
+      <section className="catalog-dialog catalog-editor" role="dialog" aria-modal="true" aria-labelledby="catalog-dialog-title">
+        <div className="catalog-dialog-header">
+          <div><p className="eyebrow">GESTION DU CATALOGUE</p><h2 id="catalog-dialog-title">{editing ? 'Modifier le produit' : 'Nouveau produit'}</h2><p className="catalog-dialog-subtitle">Boutique GM · Saisie rapide</p></div>
+          <button type="button" className="catalog-close" aria-label="Fermer" disabled={saving} onClick={() => setFormOpen(false)}><X size={21}/></button>
+        </div>
+        <form onSubmit={submit} className="catalog-form catalog-wide-form">
+          <div className="catalog-form-scroller">
+            {!editing && <div className="catalog-category-header">
+              <span>Quel type d'article ajoutez-vous ?</span>
+              <div className="catalog-type-grid">
+                {(['MOTO', 'PIECE', 'ACCESSOIRE'] as Category[]).map(cat => <button type="button" key={cat} aria-pressed={form.category === cat} className={form.category === cat ? 'catalog-type selected' : 'catalog-type'} onClick={() => setForm(newForm(cat))}>
+                  <CategoryArt category={cat}/><strong>{categoryName(cat)}</strong>
+                </button>)}
+              </div>
             </div>}
-            <input className="catalog-input" placeholder="Ex. 110-3" value={form.model_name} required maxLength={90} onChange={e => field('model_name', e.target.value)}/>
-          </> : <>
-            <label className="catalog-label" htmlFor="catalog-name">Nom {form.category === 'PIECE' ? 'de la pièce' : 'de l’accessoire'} *</label>
-            <input id="catalog-name" className="catalog-input" required maxLength={160} placeholder={form.category === 'PIECE' ? 'Ex. Plaquette de frein' : 'Ex. Casque noir'} value={form.name} onChange={e => field('name', e.target.value)}/>
-            {form.category === 'PIECE' && <>
-              <label className="catalog-label" htmlFor="catalog-compat">Moto(s) compatible(s) (facultatif)</label>
-              <input id="catalog-compat" className="catalog-input" maxLength={200} placeholder="Ex. Jakarta, Haojue, Apsonic" value={form.compatible_models} onChange={e => field('compatible_models', e.target.value)}/>
-            </>}
-          </>}
 
-          <div className="catalog-form-grid">
-            <div><label className="catalog-label" htmlFor="catalog-buy">Prix d'achat (FCFA)</label><input id="catalog-buy" className="catalog-input" inputMode="numeric" placeholder="0" value={form.purchase_price} onChange={e => integerField('purchase_price', e.target.value)}/></div>
-            <div><label className="catalog-label" htmlFor="catalog-sell">Prix de vente (FCFA)</label><input id="catalog-sell" className="catalog-input" inputMode="numeric" placeholder="0" value={form.sale_price} onChange={e => integerField('sale_price', e.target.value)}/></div>
-          </div>
-          {!editing && <div className="catalog-form-grid">
-            <div><label className="catalog-label" htmlFor="catalog-qty">Quantité initiale</label><input id="catalog-qty" className="catalog-input" inputMode="numeric" value={form.opening_quantity} readOnly={form.track_chassis} onChange={e => integerField('opening_quantity', e.target.value)}/></div>
-            <div><label className="catalog-label" htmlFor="catalog-minimum">Alerte stock faible</label><input id="catalog-minimum" className="catalog-input" inputMode="numeric" value={form.minimum_stock} onChange={e => integerField('minimum_stock', e.target.value)}/></div>
-          </div>}
-          {editing && <div className="catalog-form-grid">
-            <div><label className="catalog-label" htmlFor="catalog-minimum-edit">Alerte stock faible</label><input id="catalog-minimum-edit" className="catalog-input" inputMode="numeric" value={form.minimum_stock} onChange={e => integerField('minimum_stock', e.target.value)}/></div>
-            <div><label className="catalog-label">Stock actuel</label><div className="catalog-readonly">{editing.stock} {editing.unit}</div></div>
-          </div>}
-
-          <details className="catalog-more">
-            <summary>Plus d'options (facultatif)</summary>
-            <div className="catalog-form-grid">
-              <div><label className="catalog-label" htmlFor="catalog-sku">Référence / code-barres</label><input id="catalog-sku" className="catalog-input" maxLength={64} placeholder="Ex. MOTO-110" value={form.sku} onChange={e => field('sku', e.target.value)}/></div>
-              <div><label className="catalog-label" htmlFor="catalog-unit">Unité de vente</label><select id="catalog-unit" className="catalog-input" value={form.unit} onChange={e => field('unit', e.target.value)}>{units.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
+            <div className="catalog-form-columns">
+              <section className="catalog-form-panel">
+                <div className="catalog-panel-heading">
+                  <span className="catalog-panel-icon"><Package size={20}/></span>
+                  <div><h3>Identification</h3><p>Informations de l'article</p></div>
+                </div>
+                {form.category === 'MOTO' ? <>
+                  <div className="catalog-field">
+                    <label className="catalog-label" htmlFor="catalog-brand"><Tag size={15}/> Marque *</label>
+                    <div className="catalog-choice-row">
+                      {brands.map(brand => <button type="button" key={brand} aria-pressed={form.brand === brand} className={form.brand === brand ? 'catalog-chip selected' : 'catalog-chip'} onClick={() => {field('brand', brand);field('model_name', '')}}>{brand}</button>)}
+                      <button type="button" aria-pressed={Boolean(form.brand && !brands.includes(form.brand))} className={form.brand && !brands.includes(form.brand) ? 'catalog-chip selected' : 'catalog-chip'} onClick={() => {field('brand', '');field('model_name', '')}}>+ Autre</button>
+                    </div>
+                    <input id="catalog-brand" className="catalog-input" placeholder="Ex. Jakarta" required maxLength={90} value={form.brand} onChange={e => field('brand', e.target.value)}/>
+                  </div>
+                  <div className="catalog-field">
+                    <label className="catalog-label" htmlFor="catalog-model"><Tag size={15}/> Modèle *</label>
+                    {models[form.brand]?.length > 0 && <div className="catalog-choice-row">
+                      {models[form.brand].map(model => <button type="button" key={model} aria-pressed={form.model_name === model} className={form.model_name === model ? 'catalog-chip selected' : 'catalog-chip'} onClick={() => field('model_name', model)}>{model}</button>)}
+                    </div>}
+                    <input id="catalog-model" className="catalog-input" placeholder="Ex. 110-3" required maxLength={90} value={form.model_name} onChange={e => field('model_name', e.target.value)}/>
+                  </div>
+                </> : <>
+                  <div className="catalog-field">
+                    <label className="catalog-label" htmlFor="catalog-name"><Tag size={15}/> Nom {form.category === 'PIECE' ? 'de la pièce' : 'de l’accessoire'} *</label>
+                    <input id="catalog-name" className="catalog-input" required maxLength={160} placeholder={form.category === 'PIECE' ? 'Ex. Plaquette de frein' : 'Ex. Casque noir'} value={form.name} onChange={e => field('name', e.target.value)}/>
+                  </div>
+                  {form.category === 'PIECE' && <div className="catalog-field">
+                    <label className="catalog-label" htmlFor="catalog-compat"><Tag size={15}/> Compatibilité (facultatif)</label>
+                    <input id="catalog-compat" className="catalog-input" maxLength={200} placeholder="Jakarta, Apsonic, Haojue…" value={form.compatible_models} onChange={e => field('compatible_models', e.target.value)}/>
+                  </div>}
+                </>}
+                <details className="catalog-more">
+                  <summary>Plus d'options (facultatif)</summary>
+                  <div className="catalog-form-grid">
+                    <div className="catalog-field">
+                      <label className="catalog-label" htmlFor="catalog-sku"><Barcode size={15}/> Référence</label>
+                      <input id="catalog-sku" className="catalog-input" maxLength={64} placeholder="Ex. MOTO-110" value={form.sku} onChange={e => field('sku', e.target.value)}/>
+                    </div>
+                    <div className="catalog-field">
+                      <label className="catalog-label" htmlFor="catalog-unit"><Boxes size={15}/> Unité</label>
+                      <select id="catalog-unit" className="catalog-input" value={form.unit} onChange={e => field('unit', e.target.value)}>
+                        {units.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="catalog-field">
+                    <label className="catalog-label" htmlFor="catalog-variant"><Tag size={15}/> Variante / couleur</label>
+                    <input id="catalog-variant" className="catalog-input" maxLength={90} placeholder="Ex. Rouge" value={form.variant} onChange={e => field('variant', e.target.value)}/>
+                  </div>
+                </details>
+              </section>
+              <section className="catalog-form-panel">
+                <div className="catalog-panel-heading">
+                  <span className="catalog-panel-icon"><Wallet size={20}/></span>
+                  <div><h3>Prix et stock</h3><p>Montants en FCFA et quantités</p></div>
+                </div>
+                <div className="catalog-form-grid">
+                  <div className="catalog-field">
+                    <label className="catalog-label" htmlFor="catalog-buy"><Wallet size={15}/> Prix d'achat</label>
+                    <input id="catalog-buy" className="catalog-input" inputMode="numeric" placeholder="Ex. 520000" value={form.purchase_price} onChange={e => integerField('purchase_price', e.target.value)}/>
+                  </div>
+                  <div className="catalog-field">
+                    <label className="catalog-label" htmlFor="catalog-sell"><Wallet size={15}/> Prix de vente</label>
+                    <input id="catalog-sell" className="catalog-input" inputMode="numeric" placeholder="Ex. 600000" value={form.sale_price} onChange={e => integerField('sale_price', e.target.value)}/>
+                  </div>
+                </div>
+                <div className="catalog-form-grid">
+                  {!editing ? <div className="catalog-field">
+                    <label className="catalog-label" htmlFor="catalog-qty"><Boxes size={15}/> Quantité initiale</label>
+                    <div className="catalog-quantity">
+                      <button type="button" aria-label="Diminuer la quantité initiale" disabled={form.track_chassis || Number(form.opening_quantity || 0) === 0} onClick={() => integerField('opening_quantity', String(Math.max(0, Number(form.opening_quantity || 0) - 1)))}><Minus size={17}/></button>
+                      <input id="catalog-qty" inputMode="numeric" value={form.opening_quantity} readOnly={form.track_chassis} onChange={e => integerField('opening_quantity', e.target.value)}/>
+                      <button type="button" aria-label="Augmenter la quantité initiale" disabled={form.track_chassis || Number(form.opening_quantity || 0) >= 100000} onClick={() => integerField('opening_quantity', String(Number(form.opening_quantity || 0) + 1))}><Plus size={17}/></button>
+                    </div>
+                  </div> : <div className="catalog-field">
+                    <label className="catalog-label" htmlFor="catalog-locked-stock"><Boxes size={15}/> Stock actuel</label>
+                    <div id="catalog-locked-stock" className="catalog-readonly">{editing.stock} {editing.unit}</div>
+                  </div>}
+                  <div className="catalog-field">
+                    <label className="catalog-label" htmlFor="catalog-minimum"><AlertTriangle size={15}/> Seuil d'alerte</label>
+                    <input id="catalog-minimum" className="catalog-input" inputMode="numeric" value={form.minimum_stock} onChange={e => integerField('minimum_stock', e.target.value)}/>
+                  </div>
+                </div>
+                {form.category === 'MOTO' && <div className="catalog-chassis">
+                  <label className="catalog-checkbox"><input type="checkbox" checked={form.track_chassis} disabled={Boolean(editing)} onChange={e => setForm(current => ({...current, track_chassis: e.target.checked, opening_quantity: '0', chassis_text: ''}))}/> <Hash size={17}/> Suivre les numéros de châssis</label>
+                  {form.track_chassis && !editing && <>
+                    <p>Un numéro par ligne. La quantité initiale se calcule automatiquement.</p>
+                    <textarea className="catalog-input" aria-label="Numéros de châssis" rows={4} placeholder={'JKA1100001\nJKA1100002'} value={form.chassis_text} onChange={e => updateChassis(e.target.value)}/>
+                  </>}
+                  {editing && form.track_chassis && <p>De nouveaux châssis pourront être reçus en P03.</p>}
+                </div>}
+                <div className="catalog-form-hint"><ShieldCheck size={18}/><p>{editing ? 'Le stock est verrouillé : sa modification passe par une opération de stock validée.' : 'Le stock initial est enregistré une seule fois lors de la création. Les prochaines entrées seront réalisées par les bons de réception.'}</p></div>
+              </section>
             </div>
-            <label className="catalog-label" htmlFor="catalog-variant">Variante / couleur</label>
-            <input id="catalog-variant" className="catalog-input" maxLength={90} placeholder="Ex. Rouge" value={form.variant} onChange={e => field('variant', e.target.value)}/>
-          </details>
-          {form.category === 'MOTO' && <div className="catalog-chassis">
-            <label className="catalog-checkbox"><input type="checkbox" checked={form.track_chassis} disabled={Boolean(editing)} onChange={e => {setForm(current => ({...current, track_chassis: e.target.checked, opening_quantity: '0', chassis_text: ''}))}}/> Suivre les numéros de châssis</label>
-            {form.track_chassis && !editing && <>
-              <p>Un numéro par ligne. La quantité initiale est calculée automatiquement.</p>
-              <textarea className="catalog-input" rows={4} placeholder={'JKA1100001\nJKA1100002'} value={form.chassis_text} onChange={e => updateChassis(e.target.value)}/>
-            </>}
-            {editing && form.track_chassis && <p>Les nouveaux châssis seront ajoutés lors des réceptions en P03.</p>}
-          </div>}
-          {editing && <p className="catalog-form-help">Le stock ne peut pas être modifié ici. Il évolue uniquement par une entrée, une vente ou un inventaire validé.</p>}
-          {formError && <div className="catalog-error" role="alert">{formError}</div>}
-          <div className="catalog-form-actions">
-            <button type="button" className="catalog-btn-outline" onClick={() => setFormOpen(false)}>Annuler</button>
-            <button type="submit" className="catalog-btn-primary" disabled={saving}><Check size={17}/>{saving ? 'Enregistrement…' : editing ? 'Enregistrer les modifications' : 'Enregistrer le produit'}</button>
+          </div>
+          <div className="catalog-editor-footer">
+            {formError && <div className="catalog-error" role="alert">{formError}</div>}
+            <div className="catalog-form-actions">
+              <button type="button" className="catalog-btn-outline" disabled={saving} onClick={() => setFormOpen(false)}>Annuler</button>
+              <button type="submit" className="catalog-btn-primary" disabled={saving}><Check size={17}/>{saving ? 'Enregistrement…' : editing ? 'Enregistrer les modifications' : 'Enregistrer le produit'}</button>
+            </div>
           </div>
         </form>
       </section>
