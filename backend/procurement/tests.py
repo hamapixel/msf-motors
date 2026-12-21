@@ -1,4 +1,7 @@
+import io
 import json
+
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -229,3 +232,44 @@ class ProcurementTests(TestCase):
         self.assertEqual(
             no_csrf.post(reverse("procurement_orders"), data="{}", content_type="application/json").status_code, 403
         )
+
+    def test_csv_import_preview_does_not_modify_stock(self):
+        csv_content = "Produit;Quantité;Prix achat\\nPneu;7;6000\\nJakarta 110;2;350000\\n"
+        upload = SimpleUploadedFile("stock.csv", csv_content.encode("utf-8"), content_type="text/csv")
+        res = self.client.post(reverse("procurement_import_preview"), {
+            "shop_id": str(self.shop.pk), "file": upload,
+        }, HTTP_X_CSRFTOKEN=self.client.cookies["csrftoken"].value)
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(len(res.json()["results"]), 2)
+        self.assertEqual(res.json()["results"][0]["quantity"], 7)
+        self.assertFalse(res.json()["errors"])
+        self.assertEqual(PurchaseOrder.objects.count(), 0)
+        self.moto.refresh_from_db()
+        self.assertEqual(self.moto.stock, 3)
+
+    def test_excel_import_preview_and_errors(self):
+        from openpyxl import Workbook
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.append(["Produit", "Quantité", "Prix achat"])
+        sheet.append(["Pneu", 4, 5555])
+        sheet.append(["Produit inconnu", 4, 6666])
+        out = io.BytesIO()
+        workbook.save(out)
+        upload = SimpleUploadedFile("stock.xlsx", out.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        res = self.client.post(reverse("procurement_import_preview"), {
+            "shop_id": str(self.shop.pk), "file": upload,
+        }, HTTP_X_CSRFTOKEN=self.client.cookies["csrftoken"].value)
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(len(res.json()["results"]), 1)
+        self.assertEqual(res.json()["results"][0]["unit_cost"], 5555)
+        self.assertEqual(len(res.json()["errors"]), 1)
+
+    def test_csv_preview_rejects_cross_shop_products(self):
+        upload = SimpleUploadedFile("stock.csv", b"Produit;Quantite;Prix achat\\nSecret;3;100\\n", content_type="text/csv")
+        res = self.client.post(reverse("procurement_import_preview"), {
+            "shop_id": str(self.shop.pk), "file": upload,
+        }, HTTP_X_CSRFTOKEN=self.client.cookies["csrftoken"].value)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["results"], [])
+        self.assertEqual(len(res.json()["errors"]), 1)
