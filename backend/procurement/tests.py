@@ -234,7 +234,7 @@ class ProcurementTests(TestCase):
         )
 
     def test_csv_import_preview_does_not_modify_stock(self):
-        csv_content = "Produit;Quantité;Prix achat\\nPneu;7;6000\\nJakarta 110;2;350000\\n"
+        csv_content = "Produit;Quantité;Prix achat\nPneu;7;6000\nJakarta 110;2;350000\n"
         upload = SimpleUploadedFile("stock.csv", csv_content.encode("utf-8"), content_type="text/csv")
         res = self.client.post(reverse("procurement_import_preview"), {
             "shop_id": str(self.shop.pk), "file": upload,
@@ -266,7 +266,7 @@ class ProcurementTests(TestCase):
         self.assertEqual(len(res.json()["errors"]), 1)
 
     def test_csv_preview_rejects_cross_shop_products(self):
-        upload = SimpleUploadedFile("stock.csv", b"Produit;Quantite;Prix achat\\nSecret;3;100\\n", content_type="text/csv")
+        upload = SimpleUploadedFile("stock.csv", b"Produit;Quantite;Prix achat\nSecret;3;100\n", content_type="text/csv")
         res = self.client.post(reverse("procurement_import_preview"), {
             "shop_id": str(self.shop.pk), "file": upload,
         }, HTTP_X_CSRFTOKEN=self.client.cookies["csrftoken"].value)
