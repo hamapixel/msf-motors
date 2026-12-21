@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import {
   Truck, PackagePlus, ClipboardCheck, Plus, Search, CheckCircle2, X, Boxes,
   ChevronLeft, ChevronRight, FileText, Store, Wallet, AlertCircle,
-  ReceiptText, RefreshCw, Printer
+  ReceiptText, RefreshCw, Printer, Upload, Download
 } from 'lucide-react'
 import { formatFCFA } from './productUtils'
 import './procurement.css'
@@ -83,6 +83,9 @@ export default function ProcurementPage({ shopId }: { shopId: number }) {
   const [note, setNote] = useState('')
   const [draftLines, setDraftLines] = useState<DraftLine[]>([])
   const [productSearch, setProductSearch] = useState('')
+  const [importErrors, setImportErrors] = useState<{ row: number; detail: string }[]>([])
+  const [importSummary, setImportSummary] = useState('')
+  const [importing, setImporting] = useState(false)
   const [suggestions, setSuggestions] = useState<ProductOption[]>([])
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
@@ -151,6 +154,8 @@ export default function ProcurementPage({ shopId }: { shopId: number }) {
     setCreating(true); setSource('SOGONIKO'); setSupplierId(''); setReference('')
     setNote(''); setDraftLines([]); setProductSearch(''); setFormError(''); setNotice('')
     setAddingSupplier(false)
+    setImportErrors([])
+    setImportSummary('')
   }
   function addProduct(product: ProductOption) {
     setDraftLines(rows => rows.some(row => row.product.id === product.id) ? rows : [
@@ -161,6 +166,71 @@ export default function ProcurementPage({ shopId }: { shopId: number }) {
   function updateLine(productId: number, key: 'quantity' | 'unit_cost', value: string) {
     setDraftLines(rows => rows.map(row => row.product.id === productId ? { ...row, [key]: qty(value) } : row))
   }
+  async function importFile(event: import('react').ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setImportErrors([])
+    setImportSummary('')
+    setFormError('')
+    setImporting(true)
+    try {
+      const csrf = await fetch('/api/auth/csrf/', { credentials: 'include' })
+      if (!csrf.ok) throw new Error('Session indisponible.')
+      const data = new FormData()
+      data.append('shop_id', String(shopId))
+      data.append('file', file)
+      const response = await fetch('/api/procurements/import-preview/', {
+        method: 'POST', credentials: 'include',
+        headers: { 'X-CSRFToken': csrfCookie() }, body: data,
+      })
+      const payload = await response.json() as {
+        results?: (ProductOption & { product_id: number; row: number; quantity: number; unit_cost: number })[]
+        errors?: { row: number; detail: string }[]
+        detail?: string
+      }
+      if (!response.ok) throw new Error(payload.detail || 'Import impossible.')
+      const preview = payload.results || []
+      const errors = payload.errors || []
+      const existing = new Set(draftLines.map(row => row.product.id))
+      const accepted = preview.filter(row => {
+        if (existing.has(row.product_id)) {
+          errors.push({ row: row.row, detail: 'Produit déjà présent dans le bon : ' + row.name })
+          return false
+        }
+        existing.add(row.product_id)
+        return true
+      })
+      setDraftLines(rows => [
+        ...rows,
+        ...accepted.map(item => ({
+          product: {
+            id: item.product_id, name: item.name, category: item.category,
+            stock: item.stock, purchase_price: item.purchase_price,
+            track_chassis: item.track_chassis, unit: item.unit,
+          },
+          quantity: String(item.quantity), unit_cost: String(item.unit_cost),
+        })),
+      ])
+      setImportErrors(errors)
+      setImportSummary(accepted.length + ' ligne(s) importée(s) dans le bon. Aucune entrée de stock n’a été créée.')
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Impossible de lire ce fichier.')
+    } finally {
+      setImporting(false)
+      event.target.value = ''
+    }
+  }
+  function downloadTemplate() {
+    const csv = 'Produit;Quantité;Prix achat\\nJakarta 110;30;350000\\nPneu;10;5000\\n'
+    const blob = new Blob(['\\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'modele-approvisionnement-msf.csv'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
   async function createSupplier() {
     setFormError('')
     if (!supplierName.trim()) { setFormError('Saisissez le nom du fournisseur.'); return }
@@ -301,7 +371,20 @@ export default function ProcurementPage({ shopId }: { shopId: number }) {
             {source === 'SUPPLIER' && addingSupplier && <div className="proc-add-supplier">
               <div className="proc-form-grid"><div className="proc-field"><label htmlFor="proc-supplier-name">Nom fournisseur</label><input id="proc-supplier-name" maxLength={160} value={supplierName} onChange={e => setSupplierName(e.target.value)} placeholder="Entreprise ou commerçant"/></div><div className="proc-field"><label htmlFor="proc-supplier-phone">Téléphone (facultatif)</label><input id="proc-supplier-phone" maxLength={40} value={supplierPhone} onChange={e => setSupplierPhone(e.target.value)} placeholder="Numéro de contact"/></div></div><button type="button" className="proc-outline-button" disabled={saving} onClick={createSupplier}><Plus size={16}/> Ajouter le fournisseur</button>
             </div>}
-            <div className="proc-section-title"><div><h3>Articles commandés</h3><p>Ajoutez plusieurs motos, pièces et accessoires sur le même bon.</p></div></div>
+            <div className="proc-section-title proc-import-title">
+              <div><h3>Articles commandés</h3><p>Ajoutez plusieurs motos, pièces et accessoires sur le même bon.</p></div>
+              <div className="proc-import-actions">
+                <button className="proc-text-button" type="button" onClick={downloadTemplate}><Download size={16}/> Modèle CSV</button>
+                <label className="proc-upload-button"><Upload size={16}/>{importing ? 'Lecture…' : 'Importer Excel / CSV'}
+                  <input type="file" accept=".xlsx,.csv" disabled={importing} onChange={importFile} aria-label="Importer les produits depuis Excel ou CSV"/>
+                </label>
+              </div>
+            </div>
+            {importSummary && <div className="catalog-notice"><CheckCircle2 size={17}/>{importSummary}</div>}
+            {importErrors.length > 0 && <div className="proc-import-errors" role="alert">
+              <strong>{importErrors.length} ligne(s) à corriger dans le fichier :</strong>
+              {importErrors.slice(0,5).map(error => <span key={error.row}>Ligne {error.row} : {error.detail}</span>)}
+            </div>
             <div className="proc-product-search"><Search size={18}/><input aria-label="Rechercher des produits à ajouter" value={productSearch} onChange={e => setProductSearch(e.target.value)} placeholder="Rechercher une moto, pièce, référence…"/></div>
             <div className="proc-suggestions">{suggestions.filter(p => !draftLines.some(line => line.product.id === p.id)).slice(0,8).map(p => <button type="button" key={p.id} onClick={() => addProduct(p)}><PackagePlus size={17}/><span>{p.name}<small>Stock GM : {p.stock}</small></span><Plus size={17}/></button>)}{!suggestions.length && <span className="proc-search-empty">Aucun produit trouvé. Créez d'abord la fiche dans Produits & stock.</span>}</div>
             <div className="proc-draft-list">
