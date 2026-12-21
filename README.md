@@ -2,6 +2,45 @@
 
 Gestion commerciale spécialisée motos, pièces détachées et accessoires.
 
+## P03 — Approvisionnements et réceptions (branche feature/p03-procurement-receptions)
+
+Le nouveau menu **Approvisionnements** est accessible aux propriétaires et aux administrateurs de boutique.
+
+- Provenances : dépôt **Sogoniko** ou fournisseur extérieur (sans magasinier, sans inventaire séparé du dépôt).
+- Création de **bons de commande multiligne**, avec quantité, prix d'achat et numéro de document.
+- **Aucune entrée au moment de la commande** : le stock n'augmente qu'à la validation d'un bon de livraison/réception.
+- Réceptions **partielles** possibles, jusqu'à la quantité commandée. Même numéro de bon refusé deux fois.
+- Opération atomique avec verrouillage des produits et journalisation des mouvements. Contrôle des numéros de châssis pour les motos suivies individuellement.
+- Suivi des **achats fournisseurs**, paiements initiaux complets/partiels et solde restant dû. Un transfert Sogoniko ne crée pas de dette fournisseur.
+- **Import Excel (.xlsx) et CSV** dans le formulaire de bon : aperçu des lignes, erreurs par ligne, aucune modification de stock lors de l'import.
+- Recherche d'articles, ajout de fournisseur, interface responsive, consultation des bons et impression A4 de la commande.
+- La régularisation ultérieure des dettes et les règlements complémentaires sont prévus dans le module Finances.
+
+Exemple de fichier CSV UTF-8 (séparateur `;`) :
+
+```csv
+Produit;Quantité;Prix achat
+Jakarta 110;30;350000
+Pneu;10;5000
+```
+
+Les produits doivent **déjà exister** dans le catalogue GM, identifiés par leur nom exact ou leur référence unique ; les lignes ambiguës ou inconnues sont rejetées dans l'aperçu. Les numéros de châssis individuels sont saisis à la réception, si le suivi est activé.
+
+### Tester P03 sous Windows (dans un dossier déjà cloné)
+
+```powershell
+git fetch origin
+git switch --track origin/feature/p03-procurement-receptions
+docker compose up -d --build
+docker compose exec backend python manage.py check
+docker compose exec backend python manage.py makemigrations --check --dry-run
+docker compose exec backend python manage.py test
+docker compose exec frontend npm run test
+docker compose exec frontend npm run build
+```
+
+Docker applique les migrations sans supprimer les données P01/P02. **Ne pas relancer `bootstrap`** sur une base déjà initialisée. La branche P03 reste en PR de validation : ne pas la fusionner avant les tests locaux.
+
 ## P02 — Produits & Stock (branche feature/p02-products-stock)
 
 - Catalogue sécurisé pour **motos, pièces détachées et accessoires** : champs adaptés selon catégorie.
