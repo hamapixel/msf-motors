@@ -384,7 +384,7 @@ export default function ProcurementPage({ shopId }: { shopId: number }) {
             {importErrors.length > 0 && <div className="proc-import-errors" role="alert">
               <strong>{importErrors.length} ligne(s) à corriger dans le fichier :</strong>
               {importErrors.slice(0,5).map(error => <span key={error.row}>Ligne {error.row} : {error.detail}</span>)}
-            </div>
+            </div>}
             <div className="proc-product-search"><Search size={18}/><input aria-label="Rechercher des produits à ajouter" value={productSearch} onChange={e => setProductSearch(e.target.value)} placeholder="Rechercher une moto, pièce, référence…"/></div>
             <div className="proc-suggestions">{suggestions.filter(p => !draftLines.some(line => line.product.id === p.id)).slice(0,8).map(p => <button type="button" key={p.id} onClick={() => addProduct(p)}><PackagePlus size={17}/><span>{p.name}<small>Stock GM : {p.stock}</small></span><Plus size={17}/></button>)}{!suggestions.length && <span className="proc-search-empty">Aucun produit trouvé. Créez d'abord la fiche dans Produits & stock.</span>}</div>
             <div className="proc-draft-list">
