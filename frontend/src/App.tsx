@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import {
   LayoutDashboard, ShoppingCart, Package, Truck, Files, ClipboardList,
   Users, Wallet, BarChart3, Settings, LogOut, Eye, EyeOff, Moon, Sun,
-  Menu, ShieldCheck, Store, LockKeyhole, ChevronRight
+  Menu, X, ShieldCheck, Store, LockKeyhole, ChevronRight
 } from 'lucide-react'
 import { roleName, type Role } from './roles'
+import ProductsPage from './ProductsPage'
 
 type Identity = { username: string; role: Role; shop: { id: number; name: string }; organization: { id: number; name: string } }
 type AuthResponse = { user?: Identity; detail?: string }
@@ -12,7 +13,7 @@ type AuthResponse = { user?: Identity; detail?: string }
 const modules = [
   { name: 'Tableau de bord', icon: LayoutDashboard, active: true },
   { name: 'Point de vente', icon: ShoppingCart },
-  { name: 'Produits & stock', icon: Package },
+  { name: 'Produits & stock', icon: Package, active: true },
   { name: 'Approvisionnements', icon: Truck },
   { name: 'Devis & proformas', icon: Files },
   { name: 'Inventaires', icon: ClipboardList },
@@ -101,39 +102,80 @@ function Login({ onLogin }: { onLogin: (user: Identity) => void }) {
 
 function Dashboard({ user, onLogout, theme, setTheme }: { user: Identity; onLogout: () => void; theme: 'light' | 'dark'; setTheme: (theme: 'light' | 'dark') => void }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('msf-sidebar-collapsed') === '1')
+  const [page, setPage] = useState<'dashboard' | 'products'>('dashboard')
+  const [stockSummary, setStockSummary] = useState<{ products: number; units: number } | null>(null)
+
+  useEffect(() => {
+    if (page !== 'dashboard') return
+    let alive = true
+    api('products/?shop_id=' + user.shop.id + '&page_size=1')
+      .then(async res => res.ok ? await res.json() as {stats: {products: number; units: number}} : null)
+      .then(data => { if (alive && data) setStockSummary(data.stats) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [page, user.shop.id])
+
+  useEffect(() => {
+    localStorage.setItem('msf-sidebar-collapsed', sidebarCollapsed ? '1' : '0')
+  }, [sidebarCollapsed])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [menuOpen])
+
   const menu = <nav className="nav-list" aria-label="Navigation principale">
-    {modules.map(({ name, icon: Icon, active }) =>
-      <button key={name} type="button" className={active ? 'nav-item active' : 'nav-item'} disabled={!active} aria-current={active ? 'page' : undefined} title={active ? name : name + ' — prochaine phase'} onClick={() => setMenuOpen(false)}>
+    {modules.map(({ name, icon: Icon, active }) => {
+      const selected = page === (name === 'Produits & stock' ? 'products' : 'dashboard') && (name === 'Tableau de bord' || name === 'Produits & stock')
+      return <button key={name} type="button" className={selected ? 'nav-item active' : 'nav-item'} disabled={!active} aria-current={selected ? 'page' : undefined} title={active ? name : name + ' — prochaine phase'} onClick={() => {
+        setPage(name === 'Produits & stock' ? 'products' : 'dashboard')
+        setMenuOpen(false)
+      }}>
         <Icon size={19} /> <span>{name}</span> {!active && <span className="soon">Bientôt</span>}
-      </button>)}
+      </button>
+    })}
   </nav>
-  return <div className="dashboard-shell">
-    <aside className="sidebar">
-      <Brand small />
+  return <div className={sidebarCollapsed ? 'dashboard-shell sidebar-collapsed' : 'dashboard-shell'}>
+    {menuOpen && <button className="sidebar-backdrop" type="button" aria-label="Fermer le menu" onClick={() => setMenuOpen(false)} />}
+    <aside className={menuOpen ? 'sidebar sidebar-drawer-open' : 'sidebar'} id="main-sidebar">
+      <div className="sidebar-brand-row">
+        <Brand small />
+        <button className="sidebar-drawer-close icon-button" type="button" aria-label="Fermer le menu" onClick={() => setMenuOpen(false)}><X size={21}/></button>
+      </div>
       <div className="sidebar-section">MENU PRINCIPAL</div>
       {menu}
       <div className="sidebar-footer"><div className="shop-indicator"><Store size={17}/><span>Boutique {user.shop.name}</span></div></div>
     </aside>
     <div className="dashboard-main">
       <header className="topbar">
-        <button className="mobile-menu icon-button" aria-label="Ouvrir le menu" onClick={() => setMenuOpen(!menuOpen)}><Menu size={22}/></button>
-        <div className="topbar-title"><span>ESPACE DE TRAVAIL</span><h1>Tableau de bord</h1></div>
+        <button className="desktop-toggle icon-button" type="button" aria-label={sidebarCollapsed ? 'Déployer le menu latéral' : 'Réduire le menu latéral'} title={sidebarCollapsed ? 'Déployer le menu' : 'Réduire le menu'} aria-expanded={!sidebarCollapsed} aria-controls="main-sidebar" onClick={() => setSidebarCollapsed(value => !value)}><Menu size={21}/></button>
+        <button className="mobile-menu icon-button" type="button" aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={menuOpen} aria-controls="main-sidebar" onClick={() => setMenuOpen(value => !value)}>{menuOpen ? <X size={22}/> : <Menu size={22}/>}</button>
+        <div className="topbar-title"><span>ESPACE DE TRAVAIL</span><h1>{page === 'products' ? 'Produits & stock' : 'Tableau de bord'}</h1></div>
         <div className="topbar-actions">
           <button className="icon-button" aria-label="Changer le thème" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{theme === 'light' ? <Moon size={19}/> : <Sun size={19}/>}</button>
           <div className="account"><span className="avatar">{user.username.slice(0, 1).toUpperCase()}</span><div><strong>{user.username}</strong><small>{roleName(user.role)}</small></div></div>
           <button className="icon-button" aria-label="Se déconnecter" onClick={onLogout}><LogOut size={19}/></button>
         </div>
       </header>
-      {menuOpen && <div className="mobile-nav">{menu}</div>}
-      <main className="workspace">
+      {page === 'products' ? <ProductsPage shopId={user.shop.id}/> : <main className="workspace">
         <div className="welcome-line"><div><p className="eyebrow">BIENVENUE DANS VOTRE BOUTIQUE</p><h2>Bonjour, {user.username} <span className="wave">✦</span></h2><p>Votre espace MSF MOTORS est prêt.</p></div><span className="shop-badge"><Store size={16}/> Boutique {user.shop.name}</span></div>
         <div className="metric-grid">
-          {[{title:'Ventes du jour',icon:ShoppingCart},{title:'Produits en stock',icon:Package},{title:'Crédits clients',icon:Wallet},{title:'Approvisionnements',icon:Truck}].map(({ title,icon:Icon }) =>
-            <div className="metric-card" key={title}><div className="metric-heading"><span>{title}</span><Icon size={19}/></div><div className="metric-value">—</div><div className="metric-caption">Disponible dans une prochaine phase</div></div>)}
+          {[
+            {title:'Ventes du jour',icon:ShoppingCart,value:'—',note:'Disponible dans une prochaine phase'},
+            {title:'Produits en stock',icon:Package,value:stockSummary ? stockSummary.units.toLocaleString('fr-FR') : '—',note:stockSummary ? stockSummary.products + ' références enregistrées' : 'Chargement du stock…'},
+            {title:'Crédits clients',icon:Wallet,value:'—',note:'Disponible dans une prochaine phase'},
+            {title:'Approvisionnements',icon:Truck,value:'—',note:'Disponible dans une prochaine phase'}
+          ].map(({ title,icon:Icon,value,note }) =>
+            <div className="metric-card" key={title}><div className="metric-heading"><span>{title}</span><Icon size={19}/></div><div className="metric-value">{value}</div><div className="metric-caption">{note}</div></div>)}
         </div>
-        <div className="welcome-card"><div className="shield"><ShieldCheck size={24}/></div><div><h3>Fondation sécurisée activée</h3><p>Votre connexion fonctionne. Les modules Produits, Approvisionnements et POS seront ajoutés progressivement, sans afficher de chiffres fictifs.</p></div></div>
+        <div className="welcome-card"><div className="shield"><ShieldCheck size={24}/></div><div><h3>Votre catalogue est prêt</h3><p>Gérez les motos, pièces et accessoires depuis « Produits & stock ». Les approvisionnements et le POS viendront dans les prochaines phases.</p></div></div>
         <div className="upcoming"><h3>Modules prévus</h3><div className="upcoming-grid">{modules.filter(m=>!m.active).slice(0,6).map(({name,icon:Icon})=><div className="upcoming-item" key={name}><Icon size={18}/><span>{name}</span><small>À venir</small></div>)}</div></div>
-      </main>
+      </main>}
     </div>
   </div>
 }

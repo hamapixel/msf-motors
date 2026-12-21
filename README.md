@@ -2,6 +2,33 @@
 
 Gestion commerciale spécialisée motos, pièces détachées et accessoires.
 
+## P02 — Produits & Stock (branche feature/p02-products-stock)
+
+- Catalogue sécurisé pour **motos, pièces détachées et accessoires** : champs adaptés selon catégorie.
+- Formulaire responsive avec marques/modèles, référence, conditionnement/unité, prix en FCFA et seuil d'alerte.
+- Gestion du **stock initial uniquement à la création**, avec journal de mouvement ; une modification de fiche ne peut jamais changer la quantité.
+- Numéros de châssis facultatifs pour les motos : unicité et quantité contrôlées.
+- Liste paginée (10 par page), recherche instantanée, filtres, détail, historique des entrées initiales.
+- Vendeur : consultation seulement ; propriétaire et administrateur de la boutique : création et modification.
+- Séparation stricte des boutiques en API, avec validation Django, tests métier et contrôle CSRF.
+- En P03, les bons de réception du dépôt Sogoniko et les achats fournisseurs alimenteront ces mêmes stocks (sans double comptage).
+
+**À noter** : P02 permet de saisir des quantités d'ouverture pour un inventaire initial. Ce n'est pas un module d'approvisionnement, de facturation ou de POS ; ceux-ci seront livrés progressivement. Ne modifiez jamais le stock via SQL ou le champ de la fiche produit.
+
+Pour vérifier cette branche localement depuis un dossier déjà cloné :
+
+```powershell
+git fetch origin
+git switch --track origin/feature/p02-products-stock
+docker compose up -d --build
+docker compose exec backend python manage.py check
+docker compose exec backend python manage.py test
+docker compose exec frontend npm run test
+docker compose exec frontend npm run build
+```
+
+La commande `docker compose up -d --build` exécute automatiquement les migrations Django au démarrage du backend. La base et le compte propriétaire existants sont conservés : **ne relancez pas `bootstrap`**.
+
 ## P01 — Fondation + Connexion premium
 
 - Backend **Django 6.1.4**, Django REST Framework, PostgreSQL 17.
@@ -20,7 +47,6 @@ Prérequis : Docker Desktop lancé.
 ```powershell
 git clone https://github.com/hamapixel/msf-motors.git
 cd msf-motors
-git switch feature/p01-foundation-login
 Copy-Item .env.example .env
 ```
 
