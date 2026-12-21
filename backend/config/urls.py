@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import path
+from django.urls import path, include
 from core import views
 
 urlpatterns = [
@@ -10,4 +10,5 @@ urlpatterns = [
     path("api/auth/logout/", views.sign_out, name="sign_out"),
     path("api/auth/me/", views.me, name="me"),
     path("api/dashboard/", views.dashboard, name="dashboard"),
+    path("api/products/", include("catalog.urls")),
 ]
