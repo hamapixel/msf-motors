@@ -221,8 +221,8 @@ export default function ProcurementPage({ shopId }: { shopId: number }) {
     }
   }
   function downloadTemplate() {
-    const csv = 'Produit;Quantité;Prix achat\\nJakarta 110;30;350000\\nPneu;10;5000\\n'
-    const blob = new Blob(['\\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
+    const csv = 'Produit;Quantité;Prix achat\nJakarta 110;30;350000\nPneu;10;5000\n'
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
