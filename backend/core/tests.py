@@ -37,7 +37,7 @@ class AuthTests(TestCase):
 
     def test_logout(self):
         self.request_login()
-        self.assertEqual(self.client.post(reverse("sign_out"), HTTP_X_CSRFTOKEN=self.token).status_code, 200)
+        self.assertEqual(self.client.post(reverse("sign_out"), HTTP_X_CSRFTOKEN=self.client.cookies["csrftoken"].value).status_code, 200)
         self.assertEqual(self.client.get(reverse("me")).status_code, 401)
 
     def test_disabled_membership(self):
