@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  Package, Plus, Search, AlertTriangle, Boxes, PackageX,
+  Package, ShieldCheck, Plus, Search, AlertTriangle, Boxes, PackageX,
   Pencil, X, ChevronLeft, ChevronRight, Filter, Check,
   ArrowUpRight, Clock3, Store, Tag, Hash, Wallet, Minus, Barcode
 } from 'lucide-react'
