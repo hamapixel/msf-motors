@@ -18,6 +18,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "core",
     "catalog",
+    "procurement",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
